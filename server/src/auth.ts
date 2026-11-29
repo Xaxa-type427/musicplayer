@@ -86,11 +86,18 @@ export const auth = betterAuth({
     enabled: true,
     window: 60,
     max: 100,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+      "/sign-up/email": { window: 60, max: 3 },
+    },
   },
   advanced: {
     database: {
       generateId: "uuid",
     },
     useSecureCookies: process.env.NODE_ENV === "production",
+    ipAddress: {
+      ipAddressHeaders: ["x-client-ip"],
+    },
   },
 });
