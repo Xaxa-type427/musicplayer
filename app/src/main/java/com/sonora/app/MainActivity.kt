@@ -204,9 +204,8 @@ private fun SonoraApp(
                 currentTrack?.let { track ->
                     MiniPlayer(track, isPlaying, player,
                         { if (player.isPlaying) player.pause() else player.play() },
-                        {
-                            if (tracks.isNotEmpty()) player.seekToNextMediaItem()
-                        })
+                        { if (player.hasNextMediaItem()) player.seekToNextMediaItem() },
+                        { showNowPlaying = true })
                 }
             }
             if (showNowPlaying) {
