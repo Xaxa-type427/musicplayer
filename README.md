@@ -7,6 +7,8 @@ SONORA is a native Android music-player MVP built with Kotlin, Jetpack Compose, 
 - Local audio playback with play, pause, and next.
 - Persistent imported library.
 - Search the local library.
+- Read embedded audio title and artist metadata when available.
+- Queue playback, shuffle, repeat, seek controls, and local playback-position restoration.
 - Dark interface with electric-blue accents.
 - Starter Node.js + TypeScript API and Drizzle schema for a future Neon PostgreSQL backend.
 
