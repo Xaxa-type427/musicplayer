@@ -19,6 +19,17 @@ This version is a **local audio player**, not a licensed streaming catalog. Stre
 3. Use JDK 17 and allow Gradle sync.
 4. Run on an Android device (API 26+) or emulator.
 
+## API setup (optional)
+1. Install Node.js 22 or newer.
+2. In `server/`, copy `.env.example` to `.env`.
+3. Set `DATABASE_URL` to your Neon PostgreSQL connection string. Keep the provider's SSL mode enabled.
+4. Run `npm install`.
+5. Run `npm run db:generate` to generate migrations from the Drizzle schema.
+6. Run `npm run db:migrate` to apply migrations to the configured database.
+7. Run `npm run dev` and check `http://localhost:4000/health`.
+
+Do not commit `.env` or paste database credentials into issues or chat. The API is a starter backend; it does not yet provide user authentication or music streaming endpoints.
+
 ## Automated checks
 
 GitHub Actions runs an Android debug build and a TypeScript API compile on pushes to `main` and pull requests. When the Android build succeeds, the `sonora-debug-apk` artifact is attached to that workflow run.
