@@ -16,7 +16,7 @@
 - [x] Seek bar in the expanded now-playing screen
 - [x] Restore and persist the last playback position locally
 - [x] Read embedded title and artist metadata
-- [ ] Display embedded album artwork
+- [x] Display embedded album artwork
 
 ## Phase 3: Cloud account
 - [ ] Provision Neon database
