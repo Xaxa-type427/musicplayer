@@ -53,6 +53,8 @@ class MainActivity : ComponentActivity() {
                 player = player,
                 loadTracks = { readTracks() },
                 saveTracks = { saveTracks(it) },
+                loadFavorites = { readFavorites() },
+                saveFavorites = { saveFavorites(it) },
                 displayName = { uri -> getDisplayName(Uri.parse(uri)) },
                 persistUri = { uri ->
                     contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -86,6 +88,13 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("sonora", MODE_PRIVATE).edit().putString("tracks", arr.toString()).apply()
     }
 
+    private fun readFavorites(): Set<String> =
+        getSharedPreferences("sonora", MODE_PRIVATE).getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
+
+    private fun saveFavorites(favorites: Set<String>) {
+        getSharedPreferences("sonora", MODE_PRIVATE).edit().putStringSet("favorites", favorites.toSet()).apply()
+    }
+
     override fun onDestroy() {
         player.release()
         super.onDestroy()
@@ -98,6 +107,8 @@ private fun SonoraApp(
     player: ExoPlayer,
     loadTracks: () -> List<Track>,
     saveTracks: (List<Track>) -> Unit,
+    loadFavorites: () -> Set<String>,
+    saveFavorites: (Set<String>) -> Unit,
     displayName: (String) -> String,
     persistUri: (Uri) -> Unit
 ) {
@@ -106,7 +117,7 @@ private fun SonoraApp(
     var currentTrack by remember { mutableStateOf<Track?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var favorites by remember { mutableStateOf(setOf<String>()) }
+    var favorites by remember { mutableStateOf(loadFavorites()) }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -169,7 +180,10 @@ private fun SonoraApp(
                         { playTrack(it, player) { currentTrack = it } })
                     else -> LibraryScreen(tracks, favorites, { picker.launch(arrayOf("audio/*")) },
                         { playTrack(it, player) { currentTrack = it } },
-                        { id -> favorites = if (id in favorites) favorites - id else favorites + id })
+                        { id ->
+                            favorites = if (id in favorites) favorites - id else favorites + id
+                            saveFavorites(favorites)
+                        })
                 }
                 currentTrack?.let { track ->
                     MiniPlayer(track, isPlaying,
