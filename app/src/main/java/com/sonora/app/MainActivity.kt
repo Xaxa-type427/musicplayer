@@ -436,9 +436,10 @@ private fun NowPlayingSheet(
 ) {
     var position by remember(track.id) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
     var duration by remember(track.id) { mutableLongStateOf(player.duration.coerceAtLeast(0L)) }
+    var isSeeking by remember(track.id) { mutableStateOf(false) }
     LaunchedEffect(player, track.id) {
         while (true) {
-            position = player.currentPosition.coerceAtLeast(0L)
+            if (!isSeeking) position = player.currentPosition.coerceAtLeast(0L)
             duration = player.duration.coerceAtLeast(0L)
             delay(400)
         }
@@ -453,7 +454,8 @@ private fun NowPlayingSheet(
         Spacer(Modifier.height(24.dp))
         Slider(
             value = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
-            onValueChange = { value -> if (duration > 0L) { position = (value * duration).toLong(); player.seekTo(position) } },
+            onValueChange = { value -> if (duration > 0L) { isSeeking = true; position = (value * duration).toLong(); player.seekTo(position) } },
+            onValueChangeFinished = { isSeeking = false },
             enabled = duration > 0L,
             colors = SliderDefaults.colors(thumbColor = Blue, activeTrackColor = Blue)
         )
