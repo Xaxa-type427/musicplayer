@@ -147,14 +147,12 @@ private fun SonoraApp(
         if (uri != null) {
             runCatching { persistUri(uri) }
             val track = Track(uri.toString(), displayName(uri.toString()), "Local audio", uri.toString())
-            if (tracks.none { it.uri == track.uri }) {
-                tracks = tracks + track
-                saveTracks(tracks)
+            val updatedTracks = if (tracks.none { it.uri == track.uri }) tracks + track else tracks
+            if (updatedTracks != tracks) {
+                tracks = updatedTracks
+                saveTracks(updatedTracks)
             }
-            currentTrack = track
-            player.setMediaItems(listOf(MediaItem.Builder().setMediaId(track.id).setUri(uri).setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).build()).build()))
-            player.prepare()
-            player.play()
+            playTrack(track, updatedTracks, player) { currentTrack = it }
         }
     }
 
