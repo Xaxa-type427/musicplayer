@@ -33,6 +33,8 @@ Do not commit `.env` or paste database credentials into issues or chat. The API 
 
 ## Automated checks
 
+Build verification is tracked through the repository's GitHub Actions workflow.
+
 GitHub Actions runs an Android debug build and a TypeScript API compile on pushes to `main` and pull requests. When the Android build succeeds, the `sonora-debug-apk` artifact is attached to that workflow run.
 
 ## Structure
