@@ -35,6 +35,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -129,6 +130,7 @@ private fun SonoraApp(
     var currentTrack by remember { mutableStateOf<Track?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var showNowPlaying by remember { mutableStateOf(false) }
     var favorites by remember { mutableStateOf(loadFavorites()) }
     val latestTracks by rememberUpdatedState(tracks)
 
@@ -205,6 +207,16 @@ private fun SonoraApp(
                         {
                             if (tracks.isNotEmpty()) player.seekToNextMediaItem()
                         })
+                }
+            }
+            if (showNowPlaying) {
+                currentTrack?.let { track ->
+                    ModalBottomSheet(onDismissRequest = { showNowPlaying = false }, containerColor = Surface1) {
+                        NowPlayingSheet(track, player, isPlaying,
+                            { if (player.isPlaying) player.pause() else player.play() },
+                            { if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem() },
+                            { if (player.hasNextMediaItem()) player.seekToNextMediaItem() })
+                    }
                 }
             }
         }
@@ -337,10 +349,10 @@ private fun TrackRow(track: Track, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MiniPlayer(track: Track, playing: Boolean, player: Player, onToggle: () -> Unit, onNext: () -> Unit) {
+private fun MiniPlayer(track: Track, playing: Boolean, player: Player, onToggle: () -> Unit, onNext: () -> Unit, onExpand: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-            .background(Surface2, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
+            .background(Surface2, RoundedCornerShape(16.dp)).clickable { onExpand() }.padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(38.dp).background(Color(0xFF244C80), RoundedCornerShape(9.dp)), Alignment.Center) {
@@ -356,6 +368,59 @@ private fun MiniPlayer(track: Track, playing: Boolean, player: Player, onToggle:
         IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = White) }
         IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "Next", tint = White) }
     }
+}
+
+@Composable
+private fun NowPlayingSheet(
+    track: Track,
+    player: Player,
+    playing: Boolean,
+    onToggle: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit
+) {
+    var position by remember(track.id) { mutableLongStateOf(player.currentPosition.coerceAtLeast(0L)) }
+    var duration by remember(track.id) { mutableLongStateOf(player.duration.coerceAtLeast(0L)) }
+    LaunchedEffect(player, track.id) {
+        while (true) {
+            position = player.currentPosition.coerceAtLeast(0L)
+            duration = player.duration.coerceAtLeast(0L)
+            delay(400)
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(220.dp).background(Brush.linearGradient(listOf(Color(0xFF244C80), Surface2)), RoundedCornerShape(28.dp)), Alignment.Center) {
+            Icon(Icons.Default.GraphicEq, null, tint = Color(0xFFB7D7FF), modifier = Modifier.size(92.dp))
+        }
+        Spacer(Modifier.height(28.dp))
+        Text(track.title, color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(track.artist, color = Muted, fontSize = 14.sp)
+        Spacer(Modifier.height(24.dp))
+        Slider(
+            value = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
+            onValueChange = { value -> if (duration > 0L) { position = (value * duration).toLong(); player.seekTo(position) } },
+            enabled = duration > 0L,
+            colors = SliderDefaults.colors(thumbColor = Blue, activeTrackColor = Blue)
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatTime(position), color = Muted, fontSize = 11.sp)
+            Text(formatTime(duration), color = Muted, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, "Previous", tint = White, modifier = Modifier.size(32.dp)) }
+            FilledIconButton(onClick = onToggle, modifier = Modifier.size(64.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Blue)) {
+                Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", modifier = Modifier.size(34.dp))
+            }
+            IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "Next", tint = White, modifier = Modifier.size(32.dp)) }
+        }
+        Spacer(Modifier.height(28.dp))
+    }
+}
+
+private fun formatTime(milliseconds: Long): String {
+    val totalSeconds = milliseconds / 1000
+    return "${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}"
 }
 
 @Composable
