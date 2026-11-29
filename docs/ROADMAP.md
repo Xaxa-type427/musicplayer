@@ -15,7 +15,8 @@
 - [x] Queue playback, shuffle, and repeat controls
 - [x] Seek bar in the expanded now-playing screen
 - [x] Restore and persist the last playback position locally
-- [ ] Read audio metadata and album artwork
+- [x] Read embedded title and artist metadata
+- [ ] Display embedded album artwork
 
 ## Phase 3: Cloud account
 - [ ] Provision Neon database
