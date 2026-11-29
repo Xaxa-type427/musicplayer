@@ -32,7 +32,7 @@ app.get("/api/v1", (_req, res) => {
   res.json({
     name: "SONORA API",
     version: "0.3.0",
-    status: "ready-for-auth-configuration",
+    status: "configured-awaiting-deployment",
     capabilities: ["health", "email-password-auth", "user-scoped-playlists", "user-scoped-favorites"],
     authPath: "/api/auth",
     syncPath: "/api/v1",
