@@ -40,5 +40,6 @@ GitHub Actions runs an Android debug build and a TypeScript API compile on pushe
 - `docs/`: roadmap and setup notes.
 
 ## Current limitations
-- Background playback / lock-screen controls are not implemented yet.
+- Background playback is wired through Media3 MediaSessionService; physical-device verification of notification and lock-screen controls is still required.
+- Queue playback, shuffle, and repeat controls are implemented. Seek bar and playback-position restoration remain pending.
 - Cloud login, Neon provisioning, and streaming-provider integration remain future work.
