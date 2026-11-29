@@ -21,7 +21,12 @@ app.use(cors({
 }));
 
 // Better Auth must receive the raw request body before express.json parses it.
-app.all("/api/auth/*", toNodeHandler(auth));
+const authHandler = toNodeHandler(auth);
+app.all("/api/auth/*", (req, res) => {
+  // Never trust a client-supplied IP header for authentication rate limits.
+  req.headers["x-client-ip"] = req.socket.remoteAddress ?? "";
+  return authHandler(req, res);
+});
 app.use(express.json({ limit: "64kb" }));
 app.use("/api/v1", syncRoutes);
 
