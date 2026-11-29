@@ -400,30 +400,124 @@ private fun SearchScreen(query: String, onQuery: (String) -> Unit, tracks: List<
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibraryScreen(
-    tracks: List<Track>, favorites: Set<String>, onImport: () -> Unit,
-    onPlay: (Track) -> Unit, onFavorite: (String) -> Unit
+    tracks: List<Track>,
+    favorites: Set<String>,
+    onImport: () -> Unit,
+    onPlay: (Track) -> Unit,
+    onFavorite: (String) -> Unit,
+    playlists: List<LocalPlaylist>,
+    onCreatePlaylist: (String) -> Unit,
+    onAddToPlaylist: (String, String) -> Unit,
+    onRemoveFromPlaylist: (String, String) -> Unit,
+    onDeletePlaylist: (String) -> Unit
 ) {
+    var showCreate by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    var addingTrack by remember { mutableStateOf<Track?>(null) }
+    val selected = playlists.firstOrNull { it.id == selectedId }
+
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Your Library", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             IconButton(onClick = onImport) { Icon(Icons.Default.Add, "Import music", tint = Blue) }
         }
-        Text("${tracks.size} tracks", color = Muted, fontSize = 13.sp)
-        Spacer(Modifier.height(14.dp))
-        if (tracks.isEmpty()) EmptyState("Nothing here yet", "Tap + to import audio from your device.")
-        else LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(tracks, key = { it.id }) { track ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { TrackRow(track) { onPlay(track) } }
-                    IconButton(onClick = { onFavorite(track.id) }) {
-                        Icon(if (track.id in favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            "Favorite", tint = if (track.id in favorites) Blue else Muted)
+        Text("${tracks.size} tracks  •  ${playlists.size} playlists", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(12.dp))
+        if (selected != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { selectedId = null }) { Icon(Icons.Default.ArrowBack, "Back", tint = White) }
+                Column(Modifier.weight(1f)) {
+                    Text(selected.name, color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("${selected.trackIds.size} tracks", color = Muted, fontSize = 12.sp)
+                }
+                IconButton(onClick = { onDeletePlaylist(selected.id); selectedId = null }) {
+                    Icon(Icons.Default.DeleteOutline, "Delete playlist", tint = Muted)
+                }
+            }
+            val members = tracks.filter { it.id in selected.trackIds }
+            if (members.isEmpty()) EmptyState("Playlist is empty", "Add songs from All songs.")
+            else LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                items(members, key = { it.id }) { track ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { TrackRow(track) { onPlay(track) } }
+                        IconButton(onClick = { onRemoveFromPlaylist(selected.id, track.id) }) {
+                            Icon(Icons.Default.RemoveCircleOutline, "Remove", tint = Muted)
+                        }
+                    }
+                }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Playlists", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = { showCreate = true }) { Icon(Icons.Default.Add, null); Text("Create") }
+            }
+            if (playlists.isEmpty()) Text("Your playlists will appear here.", color = Muted, fontSize = 12.sp)
+            else LazyColumn(Modifier.heightIn(max = 180.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                items(playlists, key = { it.id }) { playlist ->
+                    Row(Modifier.fillMaxWidth().clickable { selectedId = playlist.id }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(42.dp).background(Surface2, RoundedCornerShape(10.dp)), Alignment.Center) {
+                            Icon(Icons.Default.QueueMusic, null, tint = Blue)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(playlist.name, color = White, fontWeight = FontWeight.SemiBold)
+                            Text("${playlist.trackIds.size} tracks", color = Muted, fontSize = 12.sp)
+                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = Muted)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("All songs", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            if (tracks.isEmpty()) EmptyState("Nothing here yet", "Tap + to import audio from your device.")
+            else LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(tracks, key = { it.id }) { track ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { TrackRow(track) { onPlay(track) } }
+                        IconButton(onClick = { addingTrack = track }) {
+                            Icon(Icons.Default.PlaylistAdd, "Add to playlist", tint = Blue)
+                        }
+                        IconButton(onClick = { onFavorite(track.id) }) {
+                            Icon(if (track.id in favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                "Favorite", tint = if (track.id in favorites) Blue else Muted)
+                        }
                     }
                 }
             }
         }
+    }
+
+    if (showCreate) {
+        AlertDialog(
+            onDismissRequest = { showCreate = false; name = "" },
+            title = { Text("New playlist") },
+            text = { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Playlist name") }, singleLine = true) },
+            confirmButton = {
+                TextButton(onClick = { onCreatePlaylist(name); name = ""; showCreate = false }) { Text("Create") }
+            },
+            dismissButton = { TextButton(onClick = { showCreate = false; name = "" }) { Text("Cancel") } }
+        )
+    }
+    if (addingTrack != null) {
+        AlertDialog(
+            onDismissRequest = { addingTrack = null },
+            title = { Text("Add to playlist") },
+            text = {
+                if (playlists.isEmpty()) Text("Create a playlist first.")
+                else Column {
+                    playlists.forEach { playlist ->
+                        TextButton(onClick = { onAddToPlaylist(playlist.id, addingTrack!!.id); addingTrack = null }) {
+                            Text(playlist.name)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { addingTrack = null }) { Text("Close") } }
+        )
     }
 }
 
