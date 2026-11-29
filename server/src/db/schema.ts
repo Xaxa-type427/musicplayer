@@ -23,7 +23,7 @@ export const sessions = pgTable("sessions", {
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-}, (t) => [uniqueIndex("sessions_token_idx").on(t.token)]);
+});
 
 export const accounts = pgTable("accounts", {
   id: uuid("id").defaultRandom().primaryKey(),
