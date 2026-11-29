@@ -2,6 +2,8 @@ package com.sonora.app
 
 import android.content.Intent
 import android.media.MediaMetadataRetriever
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -11,10 +13,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -37,6 +43,8 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -522,11 +530,41 @@ private fun LibraryScreen(
 }
 
 @Composable
+private fun TrackArtwork(track: Track, size: androidx.compose.ui.unit.Dp, radius: androidx.compose.ui.unit.Dp) {
+    val context = LocalContext.current
+    val artwork by produceState<Bitmap?>(initialValue = null, key1 = track.uri) {
+        value = withContext(Dispatchers.IO) {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, Uri.parse(track.uri))
+                retriever.embeddedPicture?.let { bytes ->
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                }
+            } catch (_: Exception) {
+                null
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }
+    }
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(radius))
+            .background(Brush.linearGradient(listOf(Color(0xFF244C80), Surface2))),
+        contentAlignment = Alignment.Center
+    ) {
+        if (artwork != null) {
+            Image(bitmap = artwork!!.asImageBitmap(), contentDescription = "Album artwork",
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(radius)))
+        } else {
+            Icon(Icons.Default.MusicNote, null, tint = Color(0xFFB7D7FF), modifier = Modifier.size(size * 0.48f))
+        }
+    }
+}
+
+@Composable
 private fun TrackRow(track: Track, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).background(Surface2, RoundedCornerShape(12.dp)), Alignment.Center) {
-            Icon(Icons.Default.MusicNote, null, tint = Blue, modifier = Modifier.size(22.dp))
-        }
+        TrackArtwork(track, 48.dp, 12.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(track.title, color = White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -578,9 +616,7 @@ private fun NowPlayingSheet(
         }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(220.dp).background(Brush.linearGradient(listOf(Color(0xFF244C80), Surface2)), RoundedCornerShape(28.dp)), Alignment.Center) {
-            Icon(Icons.Default.GraphicEq, null, tint = Color(0xFFB7D7FF), modifier = Modifier.size(92.dp))
-        }
+        TrackArtwork(track, 220.dp, 28.dp)
         Spacer(Modifier.height(28.dp))
         Text(track.title, color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(track.artist, color = Muted, fontSize = 14.sp)
