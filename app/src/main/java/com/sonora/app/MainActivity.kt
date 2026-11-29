@@ -59,7 +59,18 @@ class MainActivity : ComponentActivity() {
         controllerFuture?.addListener({
             val future = controllerFuture ?: return@addListener
             if (isFinishing || isDestroyed) return@addListener
-            player = future.get()
+            try {
+                player = future.get()
+            } catch (_: Exception) {
+                setContent {
+                    MaterialTheme(colorScheme = darkColorScheme(background = Ink, onBackground = White)) {
+                        Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+                            Text("SONORA playback service could not start. Restart the app and try again.", color = White)
+                        }
+                    }
+                }
+                return@addListener
+            }
             setContent {
                 SonoraApp(
                     player = player,
@@ -135,6 +146,8 @@ private fun SonoraApp(
     val latestTracks by rememberUpdatedState(tracks)
 
     DisposableEffect(player) {
+        currentTrack = latestTracks.firstOrNull { it.id == player.currentMediaItem?.mediaId }
+        isPlaying = player.isPlaying
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
