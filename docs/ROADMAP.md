@@ -21,8 +21,9 @@
 ## Phase 3: Cloud account
 - [ ] Provision Neon database
 - [x] Add Drizzle migration commands and Neon setup documentation
-- [ ] Add Better Auth or another supported auth provider
-- [ ] User-scoped playlist and favorite sync
+- [x] Configure Better Auth email/password endpoints and database adapter
+- [ ] Configure production email verification delivery and Android sign-in client
+- [x] Add user-scoped playlist and favorite sync API
 - [ ] Row-level access controls and rate limits
 
 ## Phase 4: Licensed streaming
