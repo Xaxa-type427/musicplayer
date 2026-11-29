@@ -130,7 +130,7 @@ private fun SonoraApp(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { persistUri(uri) }
-            val track = Track(uri.toString().hashCode().toString(), displayName(uri.toString()), "Local audio", uri.toString())
+            val track = Track(uri.toString(), displayName(uri.toString()), "Local audio", uri.toString())
             if (tracks.none { it.uri == track.uri }) {
                 tracks = tracks + track
                 saveTracks(tracks)
