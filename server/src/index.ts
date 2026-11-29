@@ -3,6 +3,9 @@ import express from "express";
 import cors from "cors";
 import { db, pool } from "./db/index.js";
 import { sql } from "drizzle-orm";
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./auth.js";
+import syncRoutes from "./routes/sync.js";
 
 const app = express();
 const allowedOrigins = (process.env.CORS_ORIGINS ?? "")
@@ -12,9 +15,15 @@ const allowedOrigins = (process.env.CORS_ORIGINS ?? "")
 
 app.use(cors({
   origin: allowedOrigins.length ? allowedOrigins : false,
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
 }));
-app.use(express.json({ limit: "32kb" }));
+
+// Better Auth must receive the raw request body before express.json parses it.
+app.all("/api/auth/*", toNodeHandler(auth));
+app.use(express.json({ limit: "64kb" }));
+app.use("/api/v1", syncRoutes);
 
 app.get("/health", async (_req, res) => {
   try {
@@ -28,10 +37,11 @@ app.get("/health", async (_req, res) => {
 app.get("/api/v1", (_req, res) => {
   res.json({
     name: "SONORA API",
-    version: "0.2.0",
-    status: "starter",
-    capabilities: ["health", "database-schema"],
-    note: "Playlist and account endpoints stay disabled until authentication and user-scoped authorization are configured.",
+    version: "0.3.0",
+    status: "ready-for-auth-configuration",
+    capabilities: ["health", "email-password-auth", "user-scoped-playlists", "user-scoped-favorites"],
+    authPath: "/api/auth",
+    syncPath: "/api/v1",
   });
 });
 
@@ -42,6 +52,10 @@ app.use((_req, res) => {
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if (error instanceof SyntaxError) {
     res.status(400).json({ error: "invalid_json", message: "Request body must contain valid JSON." });
+    return;
+  }
+  if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+    res.status(409).json({ error: "conflict", message: "That item already exists." });
     return;
   }
   res.status(500).json({ error: "internal_error", message: "An unexpected server error occurred." });
