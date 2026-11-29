@@ -48,6 +48,7 @@ private val Muted = Color(0xFF91A0B7)
 private val White = Color(0xFFF5F7FC)
 
 data class Track(val id: String, val title: String, val artist: String, val uri: String)
+data class LocalPlaylist(val id: String, val name: String, val trackIds: List<String>)
 
 class MainActivity : ComponentActivity() {
     private lateinit var player: MediaController
@@ -80,6 +81,8 @@ class MainActivity : ComponentActivity() {
                     saveTracks = { saveTracks(it) },
                     loadFavorites = { readFavorites() },
                     saveFavorites = { saveFavorites(it) },
+                    loadPlaylists = { readPlaylists() },
+                    savePlaylists = { savePlaylists(it) },
                     trackMetadata = { uri -> getTrackMetadata(Uri.parse(uri)) },
                     persistUri = { uri ->
                         contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -132,6 +135,29 @@ class MainActivity : ComponentActivity() {
     private fun readFavorites(): Set<String> =
         getSharedPreferences("sonora", MODE_PRIVATE).getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
 
+
+    private fun readPlaylists(): List<LocalPlaylist> {
+        val raw = getSharedPreferences("sonora", MODE_PRIVATE).getString("playlists", "[]") ?: "[]"
+        val arr = JSONArray(raw)
+        return (0 until arr.length()).mapNotNull { index ->
+            runCatching {
+                val item = arr.getJSONObject(index)
+                val ids = item.optJSONArray("trackIds") ?: JSONArray()
+                LocalPlaylist(item.getString("id"), item.getString("name"), (0 until ids.length()).map { ids.getString(it) })
+            }.getOrNull()
+        }
+    }
+
+    private fun savePlaylists(playlists: List<LocalPlaylist>) {
+        val arr = JSONArray()
+        playlists.forEach { playlist ->
+            val ids = JSONArray()
+            playlist.trackIds.forEach { ids.put(it) }
+            arr.put(JSONObject().put("id", playlist.id).put("name", playlist.name).put("trackIds", ids))
+        }
+        getSharedPreferences("sonora", MODE_PRIVATE).edit().putString("playlists", arr.toString()).apply()
+    }
+
     private fun saveFavorites(favorites: Set<String>) {
         getSharedPreferences("sonora", MODE_PRIVATE).edit().putStringSet("favorites", favorites.toSet()).apply()
     }
@@ -175,6 +201,8 @@ private fun SonoraApp(
     saveTracks: (List<Track>) -> Unit,
     loadFavorites: () -> Set<String>,
     saveFavorites: (Set<String>) -> Unit,
+    loadPlaylists: () -> List<LocalPlaylist>,
+    savePlaylists: (List<LocalPlaylist>) -> Unit,
     trackMetadata: (String) -> Pair<String, String>,
     persistUri: (Uri) -> Unit
 ) {
@@ -185,6 +213,7 @@ private fun SonoraApp(
     var query by remember { mutableStateOf("") }
     var showNowPlaying by remember { mutableStateOf(false) }
     var favorites by remember { mutableStateOf(loadFavorites()) }
+    var playlists by remember { mutableStateOf(loadPlaylists()) }
     val latestTracks by rememberUpdatedState(tracks)
 
     DisposableEffect(player) {
@@ -250,12 +279,22 @@ private fun SonoraApp(
                     "Search" -> SearchScreen(query, { query = it },
                         tracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) },
                         { playTrack(it, tracks, player) { currentTrack = it } })
-                    else -> LibraryScreen(tracks, favorites, { picker.launch(arrayOf("audio/*")) },
+                    else -> LibraryScreen(
+                        tracks, favorites, { picker.launch(arrayOf("audio/*")) },
                         { playTrack(it, tracks, player) { currentTrack = it } },
-                        { id ->
-                            favorites = if (id in favorites) favorites - id else favorites + id
-                            saveFavorites(favorites)
-                        })
+                        { id -> favorites = if (id in favorites) favorites - id else favorites + id; saveFavorites(favorites) },
+                        playlists,
+                        { name ->
+                            val clean = name.trim()
+                            if (clean.isNotEmpty() && playlists.none { it.name.equals(clean, true) }) {
+                                playlists = playlists + LocalPlaylist(java.util.UUID.randomUUID().toString(), clean, emptyList())
+                                savePlaylists(playlists)
+                            }
+                        },
+                        { pid, tid -> playlists = playlists.map { if (it.id == pid && tid !in it.trackIds) it.copy(trackIds = it.trackIds + tid) else it }; savePlaylists(playlists) },
+                        { pid, tid -> playlists = playlists.map { if (it.id == pid) it.copy(trackIds = it.trackIds - tid) else it }; savePlaylists(playlists) },
+                        { pid -> playlists = playlists.filterNot { it.id == pid }; savePlaylists(playlists) }
+                    )
                 }
                 currentTrack?.let { track ->
                     MiniPlayer(track, isPlaying, player,
