@@ -11,10 +11,10 @@
 - [x] MediaSessionService foundation and system media session
 - [ ] Verify background playback and notification controls on physical Android devices
 - [x] Persist favorites locally
-- [ ] Persist playlists locally
+- [ ] Build playlist management UI and local persistence
 - [x] Queue playback, shuffle, and repeat controls
 - [x] Seek bar in the expanded now-playing screen
-- [ ] Playback-position persistence
+- [x] Restore and persist the last playback position locally
 - [ ] Read audio metadata and album artwork
 
 ## Phase 3: Cloud account
