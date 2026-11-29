@@ -43,6 +43,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -82,9 +83,11 @@ class MainActivity : ComponentActivity() {
                 }
                 return@addListener
             }
+            val apiClient = SonoraApiClient(this)
             setContent {
                 SonoraApp(
                     player = player,
+                    apiClient = apiClient,
                     loadTracks = { readTracks() },
                     saveTracks = { saveTracks(it) },
                     loadFavorites = { readFavorites() },
@@ -205,6 +208,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SonoraApp(
     player: Player,
+    apiClient: SonoraApiClient,
     loadTracks: () -> List<Track>,
     saveTracks: (List<Track>) -> Unit,
     loadFavorites: () -> Set<String>,
@@ -220,6 +224,7 @@ private fun SonoraApp(
     var isPlaying by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var showNowPlaying by remember { mutableStateOf(false) }
+    var showAccount by remember { mutableStateOf(false) }
     var favorites by remember { mutableStateOf(loadFavorites()) }
     var playlists by remember { mutableStateOf(loadPlaylists()) }
     val latestTracks by rememberUpdatedState(tracks)
@@ -283,7 +288,7 @@ private fun SonoraApp(
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (selectedTab) {
                     "Home" -> HomeScreen(tracks, isPlaying, { picker.launch(arrayOf("audio/*")) },
-                        { playTrack(it, tracks, player) { currentTrack = it } }, { selectedTab = "Library" })
+                        { playTrack(it, tracks, player) { currentTrack = it } }, { selectedTab = "Library" }, { showAccount = true })
                     "Search" -> SearchScreen(query, { query = it },
                         tracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) },
                         { playTrack(it, tracks, player) { currentTrack = it } })
@@ -318,6 +323,9 @@ private fun SonoraApp(
                         { showNowPlaying = true })
                 }
             }
+            if (showAccount) {
+                AccountDialog(apiClient, onDismiss = { showAccount = false })
+            }
             if (showNowPlaying) {
                 currentTrack?.let { track ->
                     ModalBottomSheet(onDismissRequest = { showNowPlaying = false }, containerColor = Surface1) {
@@ -344,7 +352,7 @@ private fun playTrack(track: Track, queue: List<Track>, player: Player, onCurren
 @Composable
 private fun HomeScreen(
     tracks: List<Track>, playing: Boolean, onImport: () -> Unit,
-    onPlay: (Track) -> Unit, onLibrary: () -> Unit
+    onPlay: (Track) -> Unit, onLibrary: () -> Unit, onAccount: () -> Unit
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -357,8 +365,8 @@ private fun HomeScreen(
                     Text("SONORA", color = Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                     Text("Your sound, your space.", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
-                Box(Modifier.size(42.dp).background(Surface2, CircleShape), Alignment.Center) {
-                    Icon(Icons.Default.GraphicEq, null, tint = Blue)
+                IconButton(onClick = onAccount, modifier = Modifier.size(44.dp).background(Surface2, CircleShape)) {
+                    Icon(Icons.Default.AccountCircle, contentDescription = "Account", tint = Blue, modifier = Modifier.size(26.dp))
                 }
             }
         }
@@ -680,4 +688,75 @@ private fun EmptyState(title: String, subtitle: String) {
         Spacer(Modifier.height(4.dp))
         Text(subtitle, color = Muted, fontSize = 12.sp)
     }
+}
+
+
+@Composable
+private fun AccountDialog(api: SonoraApiClient, onDismiss: () -> Unit) {
+    var endpoint by remember { mutableStateOf(api.baseUrl()) }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var isRegister by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var signedInAs by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf("Connect your SONORA account to the cloud service.") }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(api) {
+        runCatching { api.checkSession() }.onSuccess {
+            signedInAs = it
+            message = "Your account is connected."
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Surface1,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("SONORA ACCOUNT", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text(if (signedInAs == null) "Sign in to sync" else "Account connected", color = White, fontSize = 21.sp)
+            }
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("API server URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (signedInAs == null) {
+                    if (isRegister) OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password (minimum 12 characters)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    TextButton(onClick = { isRegister = !isRegister; message = if (isRegister) "Create a new account." else "Sign in to your existing account." }) {
+                        Text(if (isRegister) "Already have an account? Sign in" else "New to SONORA? Create account", color = Blue)
+                    }
+                } else {
+                    Text("Signed in as $signedInAs", color = White)
+                }
+                Text(message, color = Muted, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            if (signedInAs == null) {
+                Button(enabled = !busy && endpoint.isNotBlank() && email.isNotBlank() && password.length >= 12 && (!isRegister || name.isNotBlank()),
+                    onClick = {
+                        busy = true
+                        api.saveBaseUrl(endpoint)
+                        scope.launch {
+                            runCatching { if (isRegister) api.signUp(name, email, password) else api.signIn(email, password) }
+                                .onSuccess { signedInAs = it; password = ""; message = "Account connected. Your local music remains on this device." }
+                                .onFailure { message = it.message ?: "Could not connect to SONORA API." }
+                            busy = false
+                        }
+                    }, colors = ButtonDefaults.buttonColors(containerColor = Blue)) {
+                    Text(if (busy) "Connecting..." else if (isRegister) "Create account" else "Sign in")
+                }
+            } else {
+                TextButton(enabled = !busy, onClick = {
+                    busy = true
+                    scope.launch { api.signOut(); signedInAs = null; message = "You have signed out."; busy = false }
+                }) { Text("Sign out", color = Blue) }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close", color = Muted) } }
+    )
 }
