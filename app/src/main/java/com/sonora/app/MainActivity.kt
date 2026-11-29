@@ -193,9 +193,9 @@ private fun SonoraApp(
                         { playTrack(it, tracks, player) { currentTrack = it } }, { selectedTab = "Library" })
                     "Search" -> SearchScreen(query, { query = it },
                         tracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) },
-                        { playTrack(it, player) { currentTrack = it } })
+                        { playTrack(it, tracks, player) { currentTrack = it } })
                     else -> LibraryScreen(tracks, favorites, { picker.launch(arrayOf("audio/*")) },
-                        { playTrack(it, player) { currentTrack = it } },
+                        { playTrack(it, tracks, player) { currentTrack = it } },
                         { id ->
                             favorites = if (id in favorites) favorites - id else favorites + id
                             saveFavorites(favorites)
@@ -206,7 +206,7 @@ private fun SonoraApp(
                         { if (player.isPlaying) player.pause() else player.play() },
                         {
                             val idx = tracks.indexOfFirst { it.id == track.id }
-                            if (tracks.isNotEmpty()) playTrack(tracks[(idx + 1).mod(tracks.size)], player) { currentTrack = it }
+                            if (tracks.isNotEmpty()) player.seekToNextMediaItem()
                         })
                 }
             }
