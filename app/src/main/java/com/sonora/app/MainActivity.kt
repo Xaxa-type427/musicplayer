@@ -203,7 +203,6 @@ private fun SonoraApp(
                     MiniPlayer(track, isPlaying, player,
                         { if (player.isPlaying) player.pause() else player.play() },
                         {
-                            val idx = tracks.indexOfFirst { it.id == track.id }
                             if (tracks.isNotEmpty()) player.seekToNextMediaItem()
                         })
                 }
