@@ -8,10 +8,12 @@
 - [x] Persist imported tracks
 
 ## Phase 2: Player foundation
-- [ ] MediaSessionService for background playback and notification controls
+- [x] MediaSessionService foundation and system media session
+- [ ] Verify background playback and notification controls on physical Android devices
 - [x] Persist favorites locally
 - [ ] Persist playlists locally
-- [ ] Queue, repeat, shuffle, seek bar, playback position
+- [x] Queue playback, shuffle, and repeat controls
+- [ ] Seek bar and playback-position persistence
 - [ ] Read audio metadata and album artwork
 
 ## Phase 3: Cloud account
