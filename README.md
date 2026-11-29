@@ -41,7 +41,7 @@ Better Auth provides email/password registration and sign-in at `/api/auth`. Pro
 - `PUT /api/v1/playlists/:id/tracks` with `{ "trackIds": ["..."] }`
 - `GET|PUT|DELETE /api/v1/favorites`; write requests use `{ "trackId": "..." }`
 
-Every playlist and favorite query is scoped to the authenticated user. Never trust a user ID supplied in a request body. Do not commit `.env` or share database credentials. Email verification delivery is not configured yet, so configure a mail provider before treating account registration as production-ready. The Android app is still local-first; its sign-in screen and cloud-sync client, plus API hosting and Neon provisioning, are not connected yet.
+Every playlist and favorite query is scoped to the authenticated user. Never trust a user ID supplied in a request body. Do not commit `.env` or share database credentials. Email verification delivery is not configured yet, so configure a mail provider before treating account registration as production-ready. The Android app now includes an account screen for Better Auth sign-up/sign-in, with the session cookie encrypted using Android Keystore. Set the API server URL in that screen (the default is the Android emulator's `10.0.2.2:4000`). The Android cloud-library sync client is not implemented yet; local audio files remain device-only. API hosting and Neon provisioning are also still pending.
 
 ## Automated checks
 
