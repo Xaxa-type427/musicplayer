@@ -49,7 +49,8 @@ GitHub Actions runs an Android debug build and a TypeScript API compile on pushe
 
 ## Structure
 - `app/`: Kotlin Android application.
-- `server/`: Node.js + TypeScript API starter and Drizzle schema.
+- `server/`: Node.js + TypeScript API, Better Auth, user-scoped sync endpoints, and Drizzle schema.
+- `server/API.md`: API setup, authentication, and cloud-library endpoint reference.
 - `docs/`: roadmap and setup notes.
 
 ## Current limitations
