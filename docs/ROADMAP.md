@@ -20,7 +20,8 @@
 
 ## Phase 3: Cloud account
 - [ ] Provision Neon database and deploy API
-- [ ] Connect Android account UI and cloud sync client
+- [x] Add Android account UI, Better Auth sign-in/registration, and encrypted session storage
+- [ ] Connect Android cloud-library sync client
 - [x] Add Drizzle migration commands and Neon setup documentation
 - [x] Configure Better Auth email/password endpoints and database adapter
 - [ ] Configure production email verification delivery and Android sign-in client
