@@ -301,7 +301,14 @@ private fun SonoraApp(
                         },
                         { pid, tid -> playlists = playlists.map { if (it.id == pid && tid !in it.trackIds) it.copy(trackIds = it.trackIds + tid) else it }; savePlaylists(playlists) },
                         { pid, tid -> playlists = playlists.map { if (it.id == pid) it.copy(trackIds = it.trackIds - tid) else it }; savePlaylists(playlists) },
-                        { pid -> playlists = playlists.filterNot { it.id == pid }; savePlaylists(playlists) }
+                        { pid -> playlists = playlists.filterNot { it.id == pid }; savePlaylists(playlists) },
+                        { pid, newName ->
+                            val clean = newName.trim()
+                            if (clean.isNotEmpty() && playlists.none { it.id != pid && it.name.equals(clean, true) }) {
+                                playlists = playlists.map { if (it.id == pid) it.copy(name = clean) else it }
+                                savePlaylists(playlists)
+                            }
+                        }
                     )
                 }
                 currentTrack?.let { track ->
@@ -420,12 +427,15 @@ private fun LibraryScreen(
     onCreatePlaylist: (String) -> Unit,
     onAddToPlaylist: (String, String) -> Unit,
     onRemoveFromPlaylist: (String, String) -> Unit,
-    onDeletePlaylist: (String) -> Unit
+    onDeletePlaylist: (String) -> Unit,
+    onRenamePlaylist: (String, String) -> Unit
 ) {
     var showCreate by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var selectedId by remember { mutableStateOf<String?>(null) }
     var addingTrack by remember { mutableStateOf<Track?>(null) }
+    var showRename by remember { mutableStateOf(false) }
+    var renameName by remember { mutableStateOf("") }
     val selected = playlists.firstOrNull { it.id == selectedId }
 
     Column(Modifier.fillMaxSize().padding(20.dp)) {
@@ -441,6 +451,9 @@ private fun LibraryScreen(
                 Column(Modifier.weight(1f)) {
                     Text(selected.name, color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text("${selected.trackIds.size} tracks", color = Muted, fontSize = 12.sp)
+                }
+                IconButton(onClick = { renameName = selected.name; showRename = true }) {
+                    Icon(Icons.Default.Edit, "Rename playlist", tint = Muted)
                 }
                 IconButton(onClick = { onDeletePlaylist(selected.id); selectedId = null }) {
                     Icon(Icons.Default.DeleteOutline, "Delete playlist", tint = Muted)
@@ -508,6 +521,15 @@ private fun LibraryScreen(
                 TextButton(onClick = { onCreatePlaylist(name); name = ""; showCreate = false }) { Text("Create") }
             },
             dismissButton = { TextButton(onClick = { showCreate = false; name = "" }) { Text("Cancel") } }
+        )
+    }
+    if (showRename && selected != null) {
+        AlertDialog(
+            onDismissRequest = { showRename = false },
+            title = { Text("Rename playlist") },
+            text = { OutlinedTextField(value = renameName, onValueChange = { renameName = it }, label = { Text("Playlist name") }, singleLine = true) },
+            confirmButton = { TextButton(onClick = { onRenamePlaylist(selected.id, renameName); showRename = false }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { showRename = false }) { Text("Cancel") } }
         )
     }
     if (addingTrack != null) {
