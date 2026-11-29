@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
             if (isFinishing || isDestroyed) return@addListener
             try {
                 player = future.get()
+                restorePlaybackPosition()
             } catch (_: Exception) {
                 setContent {
                     MaterialTheme(colorScheme = darkColorScheme(background = Ink, onBackground = White)) {
@@ -117,6 +118,31 @@ class MainActivity : ComponentActivity() {
 
     private fun saveFavorites(favorites: Set<String>) {
         getSharedPreferences("sonora", MODE_PRIVATE).edit().putStringSet("favorites", favorites.toSet()).apply()
+    }
+
+    override fun onPause() {
+        if (::player.isInitialized) {
+            getSharedPreferences("sonora", MODE_PRIVATE).edit()
+                .putString("lastTrackId", player.currentMediaItem?.mediaId)
+                .putLong("lastPosition", player.currentPosition.coerceAtLeast(0L))
+                .apply()
+        }
+        super.onPause()
+    }
+
+    private fun restorePlaybackPosition() {
+        if (player.mediaItemCount > 0) return
+        val tracks = readTracks()
+        val prefs = getSharedPreferences("sonora", MODE_PRIVATE)
+        val trackId = prefs.getString("lastTrackId", null) ?: return
+        val index = tracks.indexOfFirst { it.id == trackId }
+        if (index < 0) return
+        val items = tracks.map { track ->
+            MediaItem.Builder().setMediaId(track.id).setUri(track.uri)
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).build()).build()
+        }
+        player.setMediaItems(items, index, prefs.getLong("lastPosition", 0L))
+        player.prepare()
     }
 
     override fun onDestroy() {
