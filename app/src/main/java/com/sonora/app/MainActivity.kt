@@ -289,7 +289,7 @@ private fun SonoraApp(
                         { playTrack(it, tracks, player) { currentTrack = it } })
                     else -> LibraryScreen(
                         tracks, favorites, { picker.launch(arrayOf("audio/*")) },
-                        { playTrack(it, tracks, player) { currentTrack = it } },
+                        { track, queue -> playTrack(track, queue, player) { currentTrack = it } },
                         { id -> favorites = if (id in favorites) favorites - id else favorites + id; saveFavorites(favorites) },
                         playlists,
                         { name ->
@@ -414,7 +414,7 @@ private fun LibraryScreen(
     tracks: List<Track>,
     favorites: Set<String>,
     onImport: () -> Unit,
-    onPlay: (Track) -> Unit,
+    onPlay: (Track, List<Track>) -> Unit,
     onFavorite: (String) -> Unit,
     playlists: List<LocalPlaylist>,
     onCreatePlaylist: (String) -> Unit,
@@ -446,12 +446,12 @@ private fun LibraryScreen(
                     Icon(Icons.Default.DeleteOutline, "Delete playlist", tint = Muted)
                 }
             }
-            val members = tracks.filter { it.id in selected.trackIds }
+            val members = selected.trackIds.mapNotNull { id -> tracks.firstOrNull { it.id == id } }
             if (members.isEmpty()) EmptyState("Playlist is empty", "Add songs from All songs.")
             else LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 items(members, key = { it.id }) { track ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { TrackRow(track) { onPlay(track) } }
+                        Box(Modifier.weight(1f)) { TrackRow(track) { onPlay(track, members) } }
                         IconButton(onClick = { onRemoveFromPlaylist(selected.id, track.id) }) {
                             Icon(Icons.Default.RemoveCircleOutline, "Remove", tint = Muted)
                         }
@@ -485,7 +485,7 @@ private fun LibraryScreen(
             else LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(tracks, key = { it.id }) { track ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { TrackRow(track) { onPlay(track) } }
+                        Box(Modifier.weight(1f)) { TrackRow(track) { onPlay(track, tracks) } }
                         IconButton(onClick = { addingTrack = track }) {
                             Icon(Icons.Default.PlaylistAdd, "Add to playlist", tint = Blue)
                         }
