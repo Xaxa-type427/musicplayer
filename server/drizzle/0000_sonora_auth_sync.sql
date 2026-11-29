@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS verifications (
   created_at timestamp DEFAULT now(),
   updated_at timestamp DEFAULT now()
 );
-CREATE UNIQUE INDEX IF NOT EXISTS verifications_identifier_idx ON verifications(identifier);
+CREATE INDEX IF NOT EXISTS verifications_identifier_idx ON verifications(identifier);
 
 CREATE TABLE IF NOT EXISTS playlists (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
