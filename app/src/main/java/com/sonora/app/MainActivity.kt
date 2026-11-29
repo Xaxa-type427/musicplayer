@@ -29,7 +29,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -43,24 +47,31 @@ private val White = Color(0xFFF5F7FC)
 data class Track(val id: String, val title: String, val artist: String, val uri: String)
 
 class MainActivity : ComponentActivity() {
-    private lateinit var player: ExoPlayer
+    private lateinit var player: MediaController
+    private var controllerFuture: ListenableFuture<MediaController>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        player = ExoPlayer.Builder(this).build()
-        setContent {
-            SonoraApp(
-                player = player,
-                loadTracks = { readTracks() },
-                saveTracks = { saveTracks(it) },
-                loadFavorites = { readFavorites() },
-                saveFavorites = { saveFavorites(it) },
-                displayName = { uri -> getDisplayName(Uri.parse(uri)) },
-                persistUri = { uri ->
-                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-            )
-        }
+        val token = SessionToken(this, android.content.ComponentName(this, SonoraPlaybackService::class.java))
+        controllerFuture = MediaController.Builder(this, token).buildAsync()
+        controllerFuture?.addListener({
+            val future = controllerFuture ?: return@addListener
+            if (isFinishing || isDestroyed) return@addListener
+            player = future.get()
+            setContent {
+                SonoraApp(
+                    player = player,
+                    loadTracks = { readTracks() },
+                    saveTracks = { saveTracks(it) },
+                    loadFavorites = { readFavorites() },
+                    saveFavorites = { saveFavorites(it) },
+                    displayName = { uri -> getDisplayName(Uri.parse(uri)) },
+                    persistUri = { uri ->
+                        contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                )
+            }
+        }, MoreExecutors.directExecutor())
     }
 
     private fun getDisplayName(uri: Uri): String {
@@ -96,7 +107,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        player.release()
+        controllerFuture?.let { MediaController.releaseFuture(it) }
         super.onDestroy()
     }
 }
@@ -104,7 +115,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SonoraApp(
-    player: ExoPlayer,
+    player: Player,
     loadTracks: () -> List<Track>,
     saveTracks: (List<Track>) -> Unit,
     loadFavorites: () -> Set<String>,
@@ -198,7 +209,7 @@ private fun SonoraApp(
     }
 }
 
-private fun playTrack(track: Track, player: ExoPlayer, onCurrent: (Track) -> Unit) {
+private fun playTrack(track: Track, player: Player, onCurrent: (Track) -> Unit) {
     onCurrent(track)
     player.setMediaItem(MediaItem.fromUri(track.uri))
     player.prepare()
