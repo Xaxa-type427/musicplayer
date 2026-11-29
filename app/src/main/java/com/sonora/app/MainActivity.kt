@@ -1,6 +1,7 @@
 package com.sonora.app
 
 import android.content.Intent
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -79,13 +80,28 @@ class MainActivity : ComponentActivity() {
                     saveTracks = { saveTracks(it) },
                     loadFavorites = { readFavorites() },
                     saveFavorites = { saveFavorites(it) },
-                    displayName = { uri -> getDisplayName(Uri.parse(uri)) },
+                    trackMetadata = { uri -> getTrackMetadata(Uri.parse(uri)) },
                     persistUri = { uri ->
                         contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                 )
             }
         }, MoreExecutors.directExecutor())
+    }
+
+    private fun getTrackMetadata(uri: Uri): Pair<String, String> {
+        val fallbackTitle = getDisplayName(uri)
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(this, uri)
+            val title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() } ?: fallbackTitle
+            val artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() } ?: "Unknown artist"
+            title to artist
+        } catch (_: Exception) {
+            fallbackTitle to "Unknown artist"
+        } finally {
+            runCatching { retriever.release() }
+        }
     }
 
     private fun getDisplayName(uri: Uri): String {
@@ -159,7 +175,7 @@ private fun SonoraApp(
     saveTracks: (List<Track>) -> Unit,
     loadFavorites: () -> Set<String>,
     saveFavorites: (Set<String>) -> Unit,
-    displayName: (String) -> String,
+    trackMetadata: (String) -> Pair<String, String>,
     persistUri: (Uri) -> Unit
 ) {
     var tracks by remember { mutableStateOf(loadTracks()) }
@@ -187,7 +203,8 @@ private fun SonoraApp(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { persistUri(uri) }
-            val track = Track(uri.toString(), displayName(uri.toString()), "Local audio", uri.toString())
+            val metadata = trackMetadata(uri.toString())
+            val track = Track(uri.toString(), metadata.first, metadata.second, uri.toString())
             val updatedTracks = if (tracks.none { it.uri == track.uri }) tracks + track else tracks
             if (updatedTracks != tracks) {
                 tracks = updatedTracks
