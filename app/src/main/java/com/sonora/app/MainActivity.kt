@@ -1,0 +1,339 @@
+package com.sonora.app
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import org.json.JSONArray
+import org.json.JSONObject
+
+private val Ink = Color(0xFF080B12)
+private val Surface1 = Color(0xFF111827)
+private val Surface2 = Color(0xFF182235)
+private val Blue = Color(0xFF398DFF)
+private val Muted = Color(0xFF91A0B7)
+private val White = Color(0xFFF5F7FC)
+
+data class Track(val id: String, val title: String, val artist: String, val uri: String)
+
+class MainActivity : ComponentActivity() {
+    private lateinit var player: ExoPlayer
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        player = ExoPlayer.Builder(this).build()
+        setContent {
+            SonoraApp(
+                player = player,
+                loadTracks = { readTracks() },
+                saveTracks = { saveTracks(it) },
+                displayName = { uri -> getDisplayName(Uri.parse(uri)) },
+                persistUri = { uri ->
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            )
+        }
+    }
+
+    private fun getDisplayName(uri: Uri): String {
+        var name = "Audio"
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) name = it.getString(0) ?: name
+        }
+        return name.substringBeforeLast('.', name)
+    }
+
+    private fun readTracks(): List<Track> {
+        val raw = getSharedPreferences("sonora", MODE_PRIVATE).getString("tracks", "[]") ?: "[]"
+        val arr = JSONArray(raw)
+        return (0 until arr.length()).mapNotNull { i ->
+            runCatching {
+                val o = arr.getJSONObject(i)
+                Track(o.getString("id"), o.getString("title"), o.getString("artist"), o.getString("uri"))
+            }.getOrNull()
+        }
+    }
+
+    private fun saveTracks(tracks: List<Track>) {
+        val arr = JSONArray()
+        tracks.forEach { arr.put(JSONObject().put("id", it.id).put("title", it.title).put("artist", it.artist).put("uri", it.uri)) }
+        getSharedPreferences("sonora", MODE_PRIVATE).edit().putString("tracks", arr.toString()).apply()
+    }
+
+    override fun onDestroy() {
+        player.release()
+        super.onDestroy()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SonoraApp(
+    player: ExoPlayer,
+    loadTracks: () -> List<Track>,
+    saveTracks: (List<Track>) -> Unit,
+    displayName: (String) -> String,
+    persistUri: (Uri) -> Unit
+) {
+    var tracks by remember { mutableStateOf(loadTracks()) }
+    var selectedTab by remember { mutableStateOf("Home") }
+    var currentTrack by remember { mutableStateOf<Track?>(null) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var favorites by remember { mutableStateOf(setOf<String>()) }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { persistUri(uri) }
+            val track = Track(uri.toString().hashCode().toString(), displayName(uri.toString()), "Local audio", uri.toString())
+            if (tracks.none { it.uri == track.uri }) {
+                tracks = tracks + track
+                saveTracks(tracks)
+            }
+            currentTrack = track
+            player.setMediaItem(MediaItem.fromUri(uri))
+            player.prepare()
+            player.play()
+        }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = Ink, surface = Surface1, primary = Blue,
+        onBackground = White, onSurface = White, secondary = Muted
+    )) {
+        Scaffold(
+            containerColor = Ink,
+            bottomBar = {
+                NavigationBar(containerColor = Surface1, contentColor = White) {
+                    listOf("Home", "Search", "Library").forEach { tab ->
+                        NavigationBarItem(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            icon = {
+                                Icon(when (tab) {
+                                    "Home" -> Icons.Default.Home
+                                    "Search" -> Icons.Default.Search
+                                    else -> Icons.Default.LibraryMusic
+                                }, contentDescription = tab)
+                            },
+                            label = { Text(tab) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Blue, selectedTextColor = Blue,
+                                indicatorColor = Surface2, unselectedTextColor = Muted
+                            )
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                when (selectedTab) {
+                    "Home" -> HomeScreen(tracks, isPlaying, { picker.launch(arrayOf("audio/*")) },
+                        { playTrack(it, player) { currentTrack = it } }, { selectedTab = "Library" })
+                    "Search" -> SearchScreen(query, { query = it },
+                        tracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) },
+                        { playTrack(it, player) { currentTrack = it } })
+                    else -> LibraryScreen(tracks, favorites, { picker.launch(arrayOf("audio/*")) },
+                        { playTrack(it, player) { currentTrack = it } },
+                        { id -> favorites = if (id in favorites) favorites - id else favorites + id })
+                }
+                currentTrack?.let { track ->
+                    MiniPlayer(track, isPlaying,
+                        { if (player.isPlaying) player.pause() else player.play() },
+                        {
+                            val idx = tracks.indexOfFirst { it.id == track.id }
+                            if (tracks.isNotEmpty()) playTrack(tracks[(idx + 1).mod(tracks.size)], player) { currentTrack = it }
+                        })
+                }
+            }
+        }
+    }
+}
+
+private fun playTrack(track: Track, player: ExoPlayer, onCurrent: (Track) -> Unit) {
+    onCurrent(track)
+    player.setMediaItem(MediaItem.fromUri(track.uri))
+    player.prepare()
+    player.play()
+}
+
+@Composable
+private fun HomeScreen(
+    tracks: List<Track>, playing: Boolean, onImport: () -> Unit,
+    onPlay: (Track) -> Unit, onLibrary: () -> Unit
+) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("SONORA", color = Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                    Text("Your sound, your space.", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(Modifier.size(42.dp).background(Surface2, CircleShape), Alignment.Center) {
+                    Icon(Icons.Default.GraphicEq, null, tint = Blue)
+                }
+            }
+        }
+        item {
+            Box(
+                Modifier.fillMaxWidth().background(
+                    Brush.linearGradient(listOf(Color(0xFF173D72), Surface1, Surface2)),
+                    RoundedCornerShape(24.dp)
+                ).padding(20.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("MAKE IT YOURS", color = Color(0xFF9CC8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("Your library.\nNo noise.", color = White, fontSize = 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold)
+                    Text("Import audio from your device and build your own listening space.", color = Color(0xFFD0D9E8), fontSize = 13.sp)
+                    Button(onClick = onImport, colors = ButtonDefaults.buttonColors(containerColor = Blue)) {
+                        Icon(Icons.Default.Add, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Add music")
+                    }
+                }
+            }
+        }
+        item { Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Recently added", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("VIEW LIBRARY", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onLibrary() })
+        } }
+        if (tracks.isEmpty()) item { EmptyState("Your library is quiet.", "Add audio files from your device to start listening.") }
+        else items(tracks.takeLast(8).reversed(), key = { it.id }) { TrackRow(it) { onPlay(it) } }
+        item { Text("Local audio player. Licensed streaming requires an approved music-provider integration.", color = Muted, fontSize = 11.sp) }
+    }
+}
+
+@Composable
+private fun SearchScreen(query: String, onQuery: (String) -> Unit, tracks: List<Track>, onPlay: (Track) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        Text("Search", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(
+            value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Songs in your library", color = Muted) },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = Muted) },
+            singleLine = true, shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Blue, unfocusedBorderColor = Surface2,
+                focusedTextColor = White, unfocusedTextColor = White,
+                cursorColor = Blue, focusedContainerColor = Surface1, unfocusedContainerColor = Surface1
+            )
+        )
+        Spacer(Modifier.height(18.dp))
+        if (tracks.isEmpty()) EmptyState("No matches", "Try another title or add audio to your library.")
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(tracks, key = { it.id }) { TrackRow(it) { onPlay(it) } }
+        }
+    }
+}
+
+@Composable
+private fun LibraryScreen(
+    tracks: List<Track>, favorites: Set<String>, onImport: () -> Unit,
+    onPlay: (Track) -> Unit, onFavorite: (String) -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Your Library", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = onImport) { Icon(Icons.Default.Add, "Import music", tint = Blue) }
+        }
+        Text("${tracks.size} tracks", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(14.dp))
+        if (tracks.isEmpty()) EmptyState("Nothing here yet", "Tap + to import audio from your device.")
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(tracks, key = { it.id }) { track ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { TrackRow(track) { onPlay(track) } }
+                    IconButton(onClick = { onFavorite(track.id) }) {
+                        Icon(if (track.id in favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            "Favorite", tint = if (track.id in favorites) Blue else Muted)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackRow(track: Track, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).background(Surface2, RoundedCornerShape(12.dp)), Alignment.Center) {
+            Icon(Icons.Default.MusicNote, null, tint = Blue, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(track.title, color = White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, color = Muted, fontSize = 12.sp)
+        }
+        Icon(Icons.Default.PlayCircleOutline, null, tint = Muted, modifier = Modifier.size(24.dp))
+    }
+}
+
+@Composable
+private fun MiniPlayer(track: Track, playing: Boolean, onToggle: () -> Unit, onNext: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+            .background(Surface2, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(38.dp).background(Color(0xFF244C80), RoundedCornerShape(9.dp)), Alignment.Center) {
+            Icon(Icons.Default.MusicNote, null, tint = Color(0xFFB7D7FF))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(track.title, color = White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+            Text(track.artist, color = Muted, fontSize = 11.sp)
+        }
+        IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = White) }
+        IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "Next", tint = White) }
+    }
+}
+
+@Composable
+private fun EmptyState(title: String, subtitle: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 38.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Default.LibraryMusic, null, tint = Blue, modifier = Modifier.size(38.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(title, color = White, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text(subtitle, color = Muted, fontSize = 12.sp)
+    }
+}
