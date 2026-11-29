@@ -23,12 +23,13 @@ This version is a **local audio player**, not a licensed streaming catalog. Stre
 1. Install Node.js 22 or newer.
 2. In `server/`, copy `.env.example` to `.env`.
 3. Set `DATABASE_URL` to your Neon PostgreSQL connection string. Keep the provider's SSL mode enabled.
-4. Run `npm install`.
-5. Run `npm run db:generate` to generate migrations from the Drizzle schema.
-6. Run `npm run db:migrate` to apply migrations to the configured database.
-7. Run `npm run dev` and check `http://localhost:4000/health`.
+4. Set `CORS_ORIGINS` to a comma-separated allowlist of browser app origins, or leave it empty when only native clients call the API.
+5. Run `npm install`.
+6. Run `npm run db:generate` to generate migrations from the Drizzle schema.
+7. Run `npm run db:migrate` to apply migrations to the configured database.
+8. Run `npm run dev` and check `http://localhost:4000/health`.
 
-Do not commit `.env` or paste database credentials into issues or chat. The API is a starter backend; it does not yet provide user authentication or music streaming endpoints.
+Do not commit `.env` or paste database credentials into issues or chat. The API is a starter backend with a database schema for users, favorites, playlists, and ordered playlist tracks. It deliberately exposes no account or playlist mutation routes until authentication and user-scoped authorization are implemented.
 
 ## Automated checks
 
