@@ -24,17 +24,24 @@ This version is a **local audio player**, not a licensed streaming catalog. Stre
 3. Use JDK 17 and allow Gradle sync.
 4. Run on an Android device (API 26+) or emulator.
 
-## API setup (optional)
+## API setup
 1. Install Node.js 22 or newer.
-2. In `server/`, copy `.env.example` to `.env`.
-3. Set `DATABASE_URL` to your Neon PostgreSQL connection string. Keep the provider's SSL mode enabled.
-4. Set `CORS_ORIGINS` to a comma-separated allowlist of browser app origins, or leave it empty when only native clients call the API.
-5. Run `npm install`.
-6. Run `npm run db:generate` to generate migrations from the Drizzle schema.
-7. Run `npm run db:migrate` to apply migrations to the configured database.
+2. In `server/`, copy `env.example` to `.env`.
+3. Set `DATABASE_URL` to your Neon PostgreSQL connection string. Keep SSL enabled.
+4. Generate a random `BETTER_AUTH_SECRET` with at least 32 characters and set `BETTER_AUTH_URL` to the API's public base URL.
+5. Set `CORS_ORIGINS` to a comma-separated allowlist of trusted browser origins. Native clients do not need browser CORS.
+6. Run `npm install`.
+7. Run `npm run db:migrate` to apply the checked-in PostgreSQL migration.
 8. Run `npm run dev` and check `http://localhost:4000/health`.
 
-Do not commit `.env` or paste database credentials into issues or chat. The API is a starter backend with a database schema for users, favorites, playlists, and ordered playlist tracks. It deliberately exposes no account or playlist mutation routes until authentication and user-scoped authorization are implemented.
+Better Auth provides email/password registration and sign-in at `/api/auth`. Protected cloud-library endpoints require a valid Better Auth session:
+- `GET /api/v1/me`
+- `GET|POST /api/v1/playlists`
+- `PATCH|DELETE /api/v1/playlists/:id`
+- `PUT /api/v1/playlists/:id/tracks` with `{ "trackIds": ["..."] }`
+- `GET|PUT|DELETE /api/v1/favorites`; write requests use `{ "trackId": "..." }`
+
+Every playlist and favorite query is scoped to the authenticated user. Never trust a user ID supplied in a request body. Do not commit `.env` or share database credentials. Email verification delivery is not configured yet, so configure a mail provider before treating account registration as production-ready.
 
 ## Automated checks
 
