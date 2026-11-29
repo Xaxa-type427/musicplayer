@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.C
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -132,6 +134,9 @@ private fun SonoraApp(
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                currentTrack = tracks.firstOrNull { it.id == mediaItem?.mediaId }
+            }
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
@@ -146,7 +151,7 @@ private fun SonoraApp(
                 saveTracks(tracks)
             }
             currentTrack = track
-            player.setMediaItem(MediaItem.fromUri(uri))
+            player.setMediaItems(listOf(MediaItem.Builder().setMediaId(track.id).setUri(uri).setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).build()).build()))
             player.prepare()
             player.play()
         }
@@ -184,7 +189,7 @@ private fun SonoraApp(
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (selectedTab) {
                     "Home" -> HomeScreen(tracks, isPlaying, { picker.launch(arrayOf("audio/*")) },
-                        { playTrack(it, player) { currentTrack = it } }, { selectedTab = "Library" })
+                        { playTrack(it, tracks, player) { currentTrack = it } }, { selectedTab = "Library" })
                     "Search" -> SearchScreen(query, { query = it },
                         tracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) },
                         { playTrack(it, player) { currentTrack = it } })
@@ -208,9 +213,11 @@ private fun SonoraApp(
     }
 }
 
-private fun playTrack(track: Track, player: Player, onCurrent: (Track) -> Unit) {
+private fun playTrack(track: Track, queue: List<Track>, player: Player, onCurrent: (Track) -> Unit) {
     onCurrent(track)
-    player.setMediaItem(MediaItem.fromUri(track.uri))
+    val startIndex = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+    val items = queue.map { item -> MediaItem.Builder().setMediaId(item.id).setUri(item.uri).setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).setArtist(item.artist).build()).build() }
+    player.setMediaItems(items, startIndex, C.TIME_UNSET)
     player.prepare()
     player.play()
 }
