@@ -130,12 +130,13 @@ private fun SonoraApp(
     var isPlaying by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var favorites by remember { mutableStateOf(loadFavorites()) }
+    val latestTracks by rememberUpdatedState(tracks)
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                currentTrack = tracks.firstOrNull { it.id == mediaItem?.mediaId }
+                currentTrack = latestTracks.firstOrNull { it.id == mediaItem?.mediaId }
             }
         }
         player.addListener(listener)
@@ -201,7 +202,7 @@ private fun SonoraApp(
                         })
                 }
                 currentTrack?.let { track ->
-                    MiniPlayer(track, isPlaying,
+                    MiniPlayer(track, isPlaying, player,
                         { if (player.isPlaying) player.pause() else player.play() },
                         {
                             val idx = tracks.indexOfFirst { it.id == track.id }
@@ -339,7 +340,7 @@ private fun TrackRow(track: Track, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MiniPlayer(track: Track, playing: Boolean, onToggle: () -> Unit, onNext: () -> Unit) {
+private fun MiniPlayer(track: Track, playing: Boolean, player: Player, onToggle: () -> Unit, onNext: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
             .background(Surface2, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
@@ -353,6 +354,8 @@ private fun MiniPlayer(track: Track, playing: Boolean, onToggle: () -> Unit, onN
             Text(track.title, color = White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
             Text(track.artist, color = Muted, fontSize = 11.sp)
         }
+        IconButton(onClick = { player.shuffleModeEnabled = !player.shuffleModeEnabled }) { Icon(Icons.Default.Shuffle, "Shuffle", tint = if (player.shuffleModeEnabled) Blue else Muted) }
+        IconButton(onClick = { player.repeatMode = when (player.repeatMode) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF } }) { Icon(if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat, "Repeat mode", tint = if (player.repeatMode == Player.REPEAT_MODE_OFF) Muted else Blue) }
         IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", tint = White) }
         IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "Next", tint = White) }
     }
