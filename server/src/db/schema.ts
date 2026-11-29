@@ -1,5 +1,5 @@
 import {
-  boolean, integer, pgTable, text, timestamp, uuid, primaryKey, uniqueIndex,
+  boolean, index, integer, pgTable, text, timestamp, uuid, primaryKey, uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 // Better Auth user model is mapped to this table.
@@ -23,7 +23,7 @@ export const sessions = pgTable("sessions", {
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-}, (t) => [uniqueIndex("sessions_token_idx").on(t.token)]);
+}, (t) => [uniqueIndex("sessions_token_idx").on(t.token), index("sessions_user_id_idx").on(t.userId)]);
 
 export const accounts = pgTable("accounts", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -39,7 +39,7 @@ export const accounts = pgTable("accounts", {
   password: text("password"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-}, (t) => [uniqueIndex("accounts_provider_account_idx").on(t.providerId, t.accountId)]);
+}, (t) => [uniqueIndex("accounts_provider_account_idx").on(t.providerId, t.accountId), index("accounts_user_id_idx").on(t.userId)]);
 
 export const verifications = pgTable("verifications", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -48,7 +48,7 @@ export const verifications = pgTable("verifications", {
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-}, (t) => [uniqueIndex("verifications_identifier_idx").on(t.identifier)]);
+}, (t) => [index("verifications_identifier_idx").on(t.identifier)]);
 
 export const playlists = pgTable("playlists", {
   id: uuid("id").defaultRandom().primaryKey(),
