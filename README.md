@@ -19,6 +19,10 @@ This version is a **local audio player**, not a licensed streaming catalog. Stre
 3. Use JDK 17 and allow Gradle sync.
 4. Run on an Android device (API 26+) or emulator.
 
+## Automated checks
+
+GitHub Actions runs an Android debug build and a TypeScript API compile on pushes to `main` and pull requests. When the Android build succeeds, the `sonora-debug-apk` artifact is attached to that workflow run.
+
 ## Structure
 - `app/`: Kotlin Android application.
 - `server/`: Node.js + TypeScript API starter and Drizzle schema.
@@ -26,5 +30,4 @@ This version is a **local audio player**, not a licensed streaming catalog. Stre
 
 ## Current limitations
 - Background playback / lock-screen controls are not implemented yet.
-- Favorites currently live only for the active app session.
 - Cloud login, Neon provisioning, and streaming-provider integration remain future work.
