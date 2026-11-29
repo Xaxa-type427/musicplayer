@@ -27,18 +27,7 @@ app.all("/api/auth/*", (req, res) => {
   req.headers["x-client-ip"] = req.socket.remoteAddress ?? "";
   return authHandler(req, res);
 });
-app.use(express.json({ limit: "64kb" }));
-app.use("/api/v1", syncRoutes);
-
-app.get("/health", async (_req, res) => {
-  try {
-    await db.execute(sql`select 1`);
-    res.json({ ok: true, service: "sonora-api", database: "connected" });
-  } catch {
-    res.status(503).json({ ok: false, service: "sonora-api", database: "unavailable" });
-  }
-});
-
+app.use(express.json({ limit: "512kb" }));
 app.get("/api/v1", (_req, res) => {
   res.json({
     name: "SONORA API",
@@ -48,6 +37,17 @@ app.get("/api/v1", (_req, res) => {
     authPath: "/api/auth",
     syncPath: "/api/v1",
   });
+});
+
+app.use("/api/v1", syncRoutes);
+
+app.get("/health", async (_req, res) => {
+  try {
+    await db.execute(sql`select 1`);
+    res.json({ ok: true, service: "sonora-api", database: "connected" });
+  } catch {
+    res.status(503).json({ ok: false, service: "sonora-api", database: "unavailable" });
+  }
 });
 
 app.use((_req, res) => {
