@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
 
     private fun readTracks(): List<Track> {
         val raw = getSharedPreferences("sonora", MODE_PRIVATE).getString("tracks", "[]") ?: "[]"
-        val arr = JSONArray(raw)
+        val arr = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
         return (0 until arr.length()).mapNotNull { i ->
             runCatching {
                 val o = arr.getJSONObject(i)
@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
 
     private fun readPlaylists(): List<LocalPlaylist> {
         val raw = getSharedPreferences("sonora", MODE_PRIVATE).getString("playlists", "[]") ?: "[]"
-        val arr = JSONArray(raw)
+        val arr = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
         return (0 until arr.length()).mapNotNull { index ->
             runCatching {
                 val item = arr.getJSONObject(index)
