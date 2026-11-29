@@ -700,7 +700,7 @@ private fun AccountDialog(api: SonoraApiClient, onDismiss: () -> Unit) {
     var isRegister by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var signedInAs by remember { mutableStateOf<String?>(null) }
-    var message by remember { mutableStateOf("Connect your SONORA account to the cloud service.") }
+    var message by remember { mutableStateOf("Connect to the SONORA account service. Cloud library sync is not connected yet.") }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(api) {
@@ -716,7 +716,7 @@ private fun AccountDialog(api: SonoraApiClient, onDismiss: () -> Unit) {
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("SONORA ACCOUNT", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text(if (signedInAs == null) "Sign in to sync" else "Account connected", color = White, fontSize = 21.sp)
+                Text(if (signedInAs == null) "Connect your account" else "Account connected", color = White, fontSize = 21.sp)
             }
         },
         text = {
@@ -743,7 +743,7 @@ private fun AccountDialog(api: SonoraApiClient, onDismiss: () -> Unit) {
                         api.saveBaseUrl(endpoint)
                         scope.launch {
                             runCatching { if (isRegister) api.signUp(name, email, password) else api.signIn(email, password) }
-                                .onSuccess { signedInAs = it; password = ""; message = "Account connected. Your local music remains on this device." }
+                                .onSuccess { signedInAs = it; password = ""; message = "Account connected. Local music remains on this device; cloud sync is a separate upcoming step." }
                                 .onFailure { message = it.message ?: "Could not connect to SONORA API." }
                             busy = false
                         }
