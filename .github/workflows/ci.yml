@@ -1,45 +1,22 @@
-name: SONORA Android CI
+name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
 
 jobs:
-  android:
-    name: Android debug APK
+  test:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Verify build tools
-        run: |
-          java -version
-          gradle --version
-
-      - name: Build Android debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
-
-      - name: Upload installable APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: sonora-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          node-version: 22
+          cache: npm
+      - name: Install ffmpeg (audio QC + assembly)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci
+      - run: npm run typecheck
+      # Offline suite: MockEngine only. No ElevenLabs key is used or needed in CI.
+      - run: npm test

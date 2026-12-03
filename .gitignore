@@ -1,7 +1,11 @@
-.gradle/
-.idea/
-local.properties
-**/build/
-server/node_modules/
-server/dist/
-server/.env
+node_modules/
+.env
+.env.*
+!.env.example
+# Generated audio: large and reproducible from the cache key. Approved takes are
+# tracked by take registries (audio/takes/**.json) and can be committed if wanted.
+audio/cache/
+audio/mock-cache/
+audio/assembled/
+audio/auditions/
+output/

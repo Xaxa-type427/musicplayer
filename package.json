@@ -1,0 +1,24 @@
+{
+  "name": "@leoverse/voice",
+  "version": "0.1.0",
+  "description": "LeoVerse voice direction + ElevenLabs TTS production pipeline",
+  "scripts": {
+    "voice": "tsx src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@elevenlabs/elevenlabs-js": "^2.81.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  },
+  "private": true,
+  "type": "module",
+  "bin": {
+    "leo-voice": "./src/cli.ts"
+  }
+}
