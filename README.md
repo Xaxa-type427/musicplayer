@@ -3,7 +3,7 @@
 Voice direction + ElevenLabs TTS pipeline for LeoVerse narration.
 
 > This repository previously held the SONORA Android music player. It is preserved in git
-> history at the tag `sonora-final` (`git checkout sonora-final`). It turns a script into a
+> history at commit `e9a64eb` (`git checkout e9a64eb`). It turns a script into a
 reviewable **direction sheet**, generates each segment with one locked **voice identity**,
 runs **audio QC**, and assembles a narration track with a **timeline manifest** for Remotion.
 
