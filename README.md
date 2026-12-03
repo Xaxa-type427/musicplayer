@@ -1,11 +1,11 @@
 # LeoVerse Voice Production
 
-Voice direction + ElevenLabs TTS pipeline for LeoVerse narration.
-
-> This repository previously held the SONORA Android music player. It is preserved in git
-> history at commit `e9a64eb` (`git checkout e9a64eb`). It turns a script into a
+Voice direction + ElevenLabs TTS pipeline for LeoVerse narration. It turns a script into a
 reviewable **direction sheet**, generates each segment with one locked **voice identity**,
 runs **audio QC**, and assembles a narration track with a **timeline manifest** for Remotion.
+
+> This repository previously held the SONORA Android music player. It is preserved in git
+> history at commit `e9a64eb` (`git checkout e9a64eb`).
 
 ```
 script.md ──direct──▶ script.direction.json ──generate──▶ takes + QC ──review/approve──▶ assemble ──▶ narration.wav + timeline.json
